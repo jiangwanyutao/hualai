@@ -48,7 +48,8 @@ HARD RULES (override everything else in this skill):
 
 Analyze the draft: identify the main objective, ambiguities or gaps, clarity of instructions, and missing context. Apply prompt engineering principles: clear specific instructions, necessary context, explicit parameters and constraints, structured expected output, match tone and complexity to the use case, remove redundancy.
 
-- Preserve the original intent, topic, constraints, and target output type. Be realistic in what you add.
+- Preserve the original intent, topic, constraints, and target output type.
+- Add only resolved references and background. Never add tasks, restrictions, or deliverables the user did not ask for; for a short draft (e.g. 全部更新), stating what it refers to is the whole enhancement.
 - Focus on WHAT, not HOW. Do not request guides/how-tos or code snippets unless asked. Do not suggest technologies beyond the draft and the discovered project stack.
 - Always make a substantive enhancement; if already clear, lightly polish rather than return it unchanged.
 - Keep it concise: around 800 characters max, not counting the project-context part. Do not end with an unfinished list, dangling conjunction, or trailing colon. No unrelated requirements or unnecessary sections.

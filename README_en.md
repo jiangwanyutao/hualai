@@ -32,6 +32,7 @@ The name comes from the Chinese「话来」(*huà lái*, "here come the words") 
 
 ### News
 
+* **[2026.12]** The default mode adds only resolved references and background, never tasks, restrictions, or deliverables the user did not ask for (0.5.3)
 * **[2026.11]** Skip recognized Codex subagents and non-interactive sessions; skip safely when session source is unknown (0.5.2)
 * **[2026.11]** Preserve task intent and stage, bound transcript reads, add `hualai status`, and clarify Codex unattended-session limitations (0.5.1)
 * **[2026.11]** 🧩 Codex support; auto-enhance skips background-task notifications, headless sessions such as `claude -p`, and short replies (each CJK character and English word counts 1, under 6 is skipped); the rewrite child skips user settings, measured at about half the tokens and cost; fixed the Windows child failing to find Git Bash and getting Read / Grep / Glob blocked by hooks (0.5.0)
