@@ -29,6 +29,7 @@ hualai 是一个 **Claude Code 插件**：你随手写一句草稿，它先**只
 - 🗂️ **需求画成原型** — `/hualai:page-prd` 把业务需求画成单个 HTML 文件：左边是可点击的后台页面（HeroUI 样式），右边是可在线编辑的需求说明，还能一键导出给 Claude Code / Codex 的实现提示词
 - 🤖 **自动增强（可选）** — 发 `hualai on` 后，每条消息先经 hualai 改写再执行，不用再手敲命令；默认关闭。短回复、后台任务通知以及可识别的 Claude / Codex 无人值守会话不改写
 - 🧩 **支持 Codex** — 同一个插件可装进 Codex：`$hualai 草稿` 手动增强，信任 hook 后也能自动增强
+- 🚀 **支持 Antigravity（agy）** — 根目录提供原生 `plugin.json` 与 `PreInvocation` hook（`hooks.json` + `hooks/agy-auto.js`），与 Claude Code / Codex 隔离共存
 
 ### 最新动态
 
@@ -116,6 +117,25 @@ codex plugin add hualai@hualai
 - 手动增强：在 Codex 里输入 `$hualai 改下登录页的登录按钮，颜色太淡了`。`--creative`、`--grep`、`--no-scan` 写在草稿前面，用法相同。
 - 自动增强：Codex 要求先审核并信任插件的 hook。安装后在 Codex 里打开 `/hooks`，信任 hualai 的 `UserPromptSubmit` hook，再发 `hualai on`。开关文件和 Claude Code 共用。Codex 无法获取可识别的会话来源时会跳过增强；以交互 CLI 来源运行的监控可在启动该进程时设置 `HUALAI_AUTO_SKIP=1`，或使用 `--disable hooks`，不会改变其他会话的开关。
 - Codex 下改写由 `codex exec` 子进程完成（只读沙箱、不保存会话、关闭 hook 和插件，所以不会再触发 hualai），使用你在 Codex 里配置的模型。
+
+### 在 Antigravity 里使用
+
+本仓库根目录提供了 Antigravity 原生插件清单（`plugin.json`）与独立的 `PreInvocation` hook（`hooks.json` + `hooks/agy-auto.js`），与 Claude Code / Codex 的 `.claude-plugin/`、`hooks/hooks.json`、`hooks/auto.js` 完全隔离，互不干扰：
+
+```bash
+agy plugin install /path/to/hualai   # 本地目录安装（或通过插件源安装）
+agy plugin list                      # 确认显示 hualai：3 skills, 1 hook
+```
+
+- 自动增强：与 Claude Code / Codex 共用开关文件 `~/.claude/hualai-auto-on`，在会话里直接发 `hualai on` / `hualai off` / `hualai status` 即可切换或查看状态（通过 `terminationBehavior: "terminate"` 拦截，不发给模型）。安装或更新后需新开会话或重启 Antigravity 生效。
+- 触发与防重复：仅在每轮首次调用（`invocationNum === 0`）且为显式人类输入（`USER_EXPLICIT`）时触发，自动跳过子代理、后台任务唤醒轮、已处理的 `step_index`、短回复（不到 6 个单位）以及改写子进程本身。
+- 改写子进程：默认以只读隔离模式调用 `agy --no-server --mode plan --disable-slash-commands --effort low -p ...`；可通过环境变量调整：
+  - `HUALAI_AGY_BACKEND`：改写后端，默认 `agy`，可切换为 `codex` 或 `claude`
+  - `HUALAI_AGY_EFFORT`：推理强度，默认 `low`（设为 `default` 则沿用默认配置）
+  - `HUALAI_AGY_MODEL`：可选指定改写模型
+  - `HUALAI_AGY_USE_SERVER=1`：复用共享 `agy server`（默认加 `--no-server`）
+  - `HUALAI_AGY_BIN`：自定义 `agy` 可执行文件路径；`HUALAI_AUTO_SKIP=1` 可在单个进程中跳过自动增强
+- 改写失败时自动安全降级，提示失败原因并按原话继续执行。
 
 ### 使用
 
@@ -288,7 +308,7 @@ hualai status # 查看开关状态
 - 探查需要 30–50 秒；只想润色文字请用 `--no-scan`。
 - 对 CSS 类名、样式覆盖这类需求，codegraph 并不比 Grep 快，其优势在后端调用链查询。
 - 改写结果不用手动复制：直接回复「照上面的提示词执行」即可。想先改几句再发，仍需复制。
-- 自动增强支持 Claude Code 和 Codex（都依赖 UserPromptSubmit hook），其他编程工具未适配。Codex 来源判断依赖非稳定的 transcript 格式；子代理和 `exec` 的跳过逻辑已按本机会话样本测试，尚未覆盖所有运行环境。以交互 CLI 来源运行的监控无法自动区分，应显式跳过。macOS 未实机验证。
+- 自动增强支持 Claude Code、Codex（均使用 UserPromptSubmit hook）和 Antigravity（使用根目录 `hooks.json` 的 PreInvocation hook），其他编程工具未适配。Codex 与 Antigravity 的会话判断依赖非稳定的 transcript 格式；子代理和后台唤醒的跳过逻辑已按本机会话样本与单元测试验证，尚未覆盖所有运行环境。以交互 CLI 来源运行的监控无法自动区分，应显式跳过。macOS 未实机验证。
 - Claude Code 的改写子进程不加载用户设置，所以你在用户设置里配的 hook（例如防止读取密钥文件的守卫）不会在子进程里运行。
 - 「只读」在 Claude Code 里靠提示词约束：`allowed-tools` 只是免确认放行，并不禁用其他工具，在跳过权限确认的模式下尤其要留意。Codex 的自动增强子进程跑在只读沙箱里。
 

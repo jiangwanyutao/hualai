@@ -29,6 +29,7 @@ The name comes from the Chinese「话来」(*huà lái*, "here come the words") 
 - 🗂️ **Requirements to prototype** — `/hualai:page-prd` turns business requirements into one HTML file: a clickable admin page on the left (HeroUI styles) and an editable requirement spec on the right, plus a one-click implementation prompt for Claude Code / Codex
 - 🤖 **Auto-enhance (optional)** — After you send `hualai on`, every message is rewritten by hualai before it runs, no command needed; off by default. Short replies, background-task notifications, and recognized Claude and Codex unattended sessions are skipped
 - 🧩 **Codex support** — The same plugin installs in Codex: `$hualai <draft>` for manual enhancement, and auto-enhance once you trust its hook
+- 🚀 **Antigravity (`agy`) support** — Ships a native root `plugin.json` and `PreInvocation` hook (`hooks.json` + `hooks/agy-auto.js`), isolated from Claude Code and Codex
 
 ### News
 
@@ -116,6 +117,25 @@ codex plugin add hualai@hualai
 - Manual: type `$hualai fix the login button, the color is too pale` in Codex. `--creative`, `--grep` and `--no-scan` go before the draft, same as in Claude Code.
 - Auto-enhance: Codex runs plugin hooks only after you review and trust them. After installing, open `/hooks` in Codex, trust hualai's `UserPromptSubmit` hook, then send `hualai on`. The switch file is shared with Claude Code.
 - In Codex the rewrite runs in a `codex exec` child (read-only sandbox, no saved session, hooks and plugins off so it never re-triggers hualai) with the model you configured in Codex.
+
+### Using it in Antigravity (`agy`)
+
+The repo root ships a native Antigravity manifest (`plugin.json`) and a separate `PreInvocation` hook (`hooks.json` + `hooks/agy-auto.js`), completely isolated from Claude Code and Codex (`.claude-plugin/`, `hooks/hooks.json`, `hooks/auto.js` stay untouched):
+
+```bash
+agy plugin install /path/to/hualai   # install from local checkout (or plugin source)
+agy plugin list                      # confirm hualai shows 3 skills, 1 hook
+```
+
+- Auto-enhance: shares `~/.claude/hualai-auto-on` with Claude Code and Codex. Send `hualai on`, `hualai off`, or `hualai status` as plain messages (intercepted via `terminationBehavior: "terminate"`, never sent to the model). Start a new session or restart Antigravity after installing.
+- Triggering & deduplication: runs only at the start of a turn (`invocationNum === 0`) for explicit human inputs (`USER_EXPLICIT`), skipping subagents, background-task wakeups, already-processed `step_index` records, short replies (under 6 units), and its own rewrite child.
+- Rewrite child: runs isolated read-only `agy --no-server --mode plan --disable-slash-commands --effort low -p ...` by default. Optional environment variables:
+  - `HUALAI_AGY_BACKEND`: rewrite backend, `agy` (default), `codex`, or `claude`
+  - `HUALAI_AGY_EFFORT`: reasoning effort, default `low` (`default` omits the flag)
+  - `HUALAI_AGY_MODEL`: optional model override for rewrites
+  - `HUALAI_AGY_USE_SERVER=1`: attach to shared `agy server` instead of `--no-server`
+  - `HUALAI_AGY_BIN`: custom `agy` binary path; `HUALAI_AUTO_SKIP=1` skips auto-enhance in a specific process
+- On failure it fails open, displays the error to you, and continues with your original message.
 
 ### Usage
 
@@ -289,7 +309,7 @@ Environment: a mid-to-large Vue 3 + Spring Boot project (~9,800 files), Claude C
 - Exploration takes 30–50 seconds; use `--no-scan` if you only want wording polished.
 - For CSS class names and style overrides, codegraph is not faster than Grep; it shines on backend call-chain queries.
 - No need to copy the result: just reply "run the prompt above". Copy it only if you want to edit it first.
-- Auto-enhance works in Claude Code and Codex (both rely on the UserPromptSubmit hook); other coding tools are not supported. Codex session-source detection relies on an unstable transcript format. Subagent and `exec` skipping has been tested against local session samples, not every runtime; monitors with an interactive CLI source need an explicit opt-out. macOS has not been tested on a real machine.
+- Auto-enhance works in Claude Code, Codex (both via `UserPromptSubmit`), and Antigravity (via root `hooks.json` `PreInvocation`); other coding tools are not supported. Codex and Antigravity session detection relies on unstable transcript formats. Subagent, `exec`, and wakeup skipping has been tested against local session samples and unit tests, not every runtime; monitors with an interactive CLI source need an explicit opt-out. macOS has not been tested on a real machine.
 - The Claude Code rewrite child skips user settings, so hooks from your user settings (e.g. a guard that blocks reading secret files) do not run inside it.
 - In Claude Code, read-only is enforced by the prompt: `allowed-tools` only pre-approves tools and does not block others, so take care in permission-bypass modes. Codex's auto-enhance child runs in a read-only sandbox.
 

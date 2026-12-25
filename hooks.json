@@ -1,0 +1,11 @@
+{
+  "hualai-auto": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./hooks/agy-auto.js",
+        "timeout": 180
+      }
+    ]
+  }
+}
